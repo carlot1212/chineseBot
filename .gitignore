@@ -1,0 +1,6 @@
+.env
+__pycache__/
+*.pyc
+discord.log
+watchlist.json
+watchlist.tmp
