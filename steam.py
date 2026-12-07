@@ -4,9 +4,6 @@ import re
 import aiohttp
 
 STORE_API = "https://store.steampowered.com/api"
-CHEAPSHARK_API = "https://www.cheapshark.com/api/1.0"
-CHEAPSHARK_STEAM_STORE_ID = "1"
-# CheapShark refuses requests without a descriptive User-Agent.
 USER_AGENT = "chineseBot/0.1 (Discord Steam deals bot)"
 PRICE_BATCH_SIZE = 100
 
@@ -118,13 +115,3 @@ async def find_game(session, query):
     exact = next((game for game in games if game["name"].lower() == query.strip().lower()), games[0])
     return exact["id"], exact["name"]
 
-
-async def top_deals(session, count, min_steam_rating=75):
-    """The best-rated current Steam deals from CheapShark. Prices are in USD."""
-    return await _get(session, f"{CHEAPSHARK_API}/deals", params={
-        "storeID": CHEAPSHARK_STEAM_STORE_ID,
-        "sortBy": "Deal Rating",
-        "onSale": 1,
-        "steamRating": min_steam_rating,
-        "pageSize": count,
-    })

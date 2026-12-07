@@ -6,15 +6,13 @@ A Discord bot that tracks Steam deals.
 
 | Command | What it does |
 | --- | --- |
-| `!deals [count]` | The best Steam deals right now: well-reviewed games ranked by CheapShark's deal rating (default 10, max 20) |
-| `!price <game>` | A game's current Steam price |
-| `!watch <game>` | Ping you in this channel when the game goes on sale, or when its discount gets deeper |
-| `!unwatch <game>` | Stop pinging you about a game in this channel |
+| `!watch <game>` | Post in this channel when the game goes on sale, or when its discount gets deeper |
+| `!unwatch <game>` | Stop watching a game in this channel. Sales keep being posted while anyone else here still watches it |
 | `!watchlist` | The games watched in this channel, their current prices and who is watching |
 
 `<game>` can be a name (`hades`), a Steam app id (`1145360`) or a store link.
 
-The bot checks watched games every hour. Watched games are saved to `watchlist.json`.
+The bot checks watched games once a day at 11 AM Pacific, an hour after Steam's sales start. Watched games are saved to `watchlist.json`.
 
 ## Setup
 
@@ -32,9 +30,6 @@ The bot checks watched games every hour. Watched games are saved to `watchlist.j
    python main.py
    ```
 
-## Data sources
+## Data source
 
-- Prices and game lookups: the Steam store API, in the currency of `STEAM_COUNTRY` (default `us`).
-- `!deals`: [CheapShark](https://www.cheapshark.com), which always reports USD.
-
-Neither needs an API key.
+Prices and game lookups come from the Steam store API, in the currency of `STEAM_COUNTRY` (default `us`). It needs no API key.

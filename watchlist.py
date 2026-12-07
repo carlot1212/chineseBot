@@ -9,7 +9,7 @@ class Watchlist:
     """Games people are waiting on a sale for, saved to a JSON file.
 
     games maps a Steam app id to {"name", "last_discount", "watchers"}, where watchers maps
-    a Discord channel id to the ids of the users there who asked to be pinged. Ids are kept
+    a Discord channel id to the ids of the users there who asked to watch it. Ids are kept
     as strings because JSON object keys must be strings.
     """
 

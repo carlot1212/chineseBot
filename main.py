@@ -1,5 +1,7 @@
+import datetime
 import logging
 import os
+from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import commands, tasks
@@ -13,13 +15,12 @@ from steam import (
     get_prices,
     format_price,
     store_url,
-    top_deals,
     parse_app_id,
 )
 from watchlist import Watchlist
 
-CHECK_INTERVAL_MINUTES = 60
-MAX_DEALS = 20
+# Steam's sales start at 10 AM Pacific, so check an hour after.
+CHECK_TIME = datetime.time(hour=11, tzinfo=ZoneInfo("America/Los_Angeles"))
 EMBED_DESCRIPTION_LIMIT = 4096
 
 load_dotenv()
@@ -66,49 +67,8 @@ async def on_command_error(ctx, error):
 
 
 @bot.command()
-async def ping(ctx):
-    await ctx.send("pong")
-
-
-@bot.command()
-async def deals(ctx, count: int = 10):
-    """The best Steam deals right now (well-reviewed games, ranked by CheapShark's deal rating)."""
-    count = max(1, min(count, MAX_DEALS))
-    async with steam_session() as session:
-        found = await top_deals(session, count)
-
-    if not found:
-        await ctx.send("Couldn't find any Steam deals right now.")
-        return
-
-    lines = []
-    for deal in found:
-        savings = round(float(deal["savings"]))
-        lines.append(f"**[{deal['title']}]({store_url(deal['steamAppID'])})** "
-                     f"~~${deal['normalPrice']}~~ **${deal['salePrice']}** (-{savings}%) · "
-                     f"{deal['steamRatingPercent']}% of {int(deal['steamRatingCount']):,} reviews")
-    embed = discord.Embed(title="Top Steam deals", description=fit_lines(lines), color=discord.Color.blue())
-    embed.set_footer(text="Prices in USD, via CheapShark")
-    await ctx.send(embed=embed)
-
-
-@bot.command()
-async def price(ctx, *, game: str):
-    """The current Steam price of a game (name, app id or store link)."""
-    async with steam_session() as session:
-        found = await find_game(session, game)
-        if found is None:
-            await ctx.send(f"Couldn't find a Steam game matching `{game}`.")
-            return
-        app_id, name = found
-        prices = await get_prices(session, [app_id])
-
-    await ctx.send(f"**{name}**: {format_price(prices.get(app_id))}\n<{store_url(app_id)}>")
-
-
-@bot.command()
 async def watch(ctx, *, game: str):
-    """Get pinged in this channel when a game goes on sale (name, app id or store link)."""
+    """Post in this channel when a game goes on sale (name, app id or store link)."""
     async with steam_session() as session:
         found = await find_game(session, game)
         if found is None:
@@ -123,19 +83,27 @@ async def watch(ctx, *, game: str):
         await ctx.send(f"You're already watching **{name}** here.")
         return
 
-    message = f"Watching **{name}** ({format_price(current)}). I'll ping you here when it goes on sale."
+    message = f"Watching **{name}** ({format_price(current)}). I'll post here when it goes on sale."
     if discount:
-        message += " It's on sale right now, so the next ping is for a deeper discount."
+        message += " It's on sale right now, so the next post is for a deeper discount."
     await ctx.send(f"{message}\n<{store_url(app_id)}>")
 
 
 @bot.command()
 async def unwatch(ctx, *, game: str):
-    """Stop getting pinged about a game in this channel."""
+    """Stop watching a game in this channel."""
     app_id = parse_app_id(game) or watchlist.find_in_channel(ctx.channel.id, game)
     name = watchlist.games.get(app_id, {}).get("name", game)
     if app_id is None or not watchlist.remove(app_id, ctx.channel.id, ctx.author.id):
         await ctx.send(f"You aren't watching `{game}` in this channel. `!watchlist` shows what is watched here.")
+        return
+
+    others = watchlist.games.get(app_id, {}).get("watchers", {}).get(str(ctx.channel.id), [])
+    if others:
+        # Sales are posted to the channel, so they keep coming while anyone here still watches.
+        names = ", ".join(f"<@{user_id}>" for user_id in others)
+        await ctx.send(f"Stopped watching **{name}**. {names} still watches it, so its sales will still be posted here.",
+                       allowed_mentions=discord.AllowedMentions.none())
         return
     await ctx.send(f"Stopped watching **{name}**.")
 
@@ -161,7 +129,7 @@ async def show_watchlist(ctx):
     await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
 
-@tasks.loop(minutes=CHECK_INTERVAL_MINUTES)
+@tasks.loop(time=CHECK_TIME)
 async def deal_alerts():
     await check_watchlist(bot, watchlist)
 
